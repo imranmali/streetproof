@@ -4,6 +4,14 @@ StreetProof helps a municipal road inspector investigate a pavement defect repor
 
 **Project stage:** Hackathon concept. This repository contains the product brief, demo scenario, and evaluation plan. The agent and municipal integrations are planned work.
 
+## Implementation and business plan
+
+- [Implementation sequence, tests and improvement priorities](docs/implementation-plan.md)
+- [Cloud Run deployment and rollback runbook](docs/deployment.md)
+- [Business model, pilot pricing and buyer economics](docs/business-model.md)
+- [Hackathon OpenSpec and task checklist](openspec/changes/add-inspection-demo/tasks.md)
+- [District pilot OpenSpec and task checklist](openspec/changes/add-district-pilot/tasks.md)
+
 ## Why start in Berlin?
 
 Berlin already accepts road-damage reports through Ordnungsamt-Online. The harder question comes after intake. In a Berlin parliamentary response, Mitte described how missing notices can make it difficult to associate damage with telecom works. Pankow pointed out that a rough surface may be temporary while work is in progress. Those two cases require different follow-up. [Berlin reporting portal](https://www.berlin.de/ordnungsamt-online/hinweise/) · [Districts’ responses, written question 19/26104](https://pardok.parlament-berlin.de/starweb/adis/citat/VT/19/SchrAnfr/S19-26104.pdf)
