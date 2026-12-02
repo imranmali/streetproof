@@ -57,3 +57,7 @@ python eval/run_eval.py --method street-rule --variant baseline --allow-draft
 python eval/run_eval.py --method backend --variant v1    # Nemotron, after D05 and frozen labels
 python eval/show_results.py baseline
 ```
+
+## Vision step: Nemotron 3.5 Super VL on real photos
+
+Measured on 12 CC-licensed photos × 3 runs (draft labels): **30/36** fully correct with the prompt alone, and **33/36** with a strict JSON schema (guided decoding). With the schema, valid output and box placement were both **36/36**, at **$0.0013 per photo** and a **4.2 s** median. The comparison models (Gemini 3.1 Flash-Lite, GPT-6 Luna, Claude Haiku 5.5) are wired in but not yet run. Details: `eval/vision/RESULTS.md`.

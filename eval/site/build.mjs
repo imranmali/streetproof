@@ -32,8 +32,25 @@ for (const [src, dest] of [
   ["eval/MODEL-ADVANTAGE.md", "MODEL-ADVANTAGE.md.txt"],
   ["eval/cases/CASES.md", "CASES.md.txt"],
   ["eval/cases/holdout.jsonl", "holdout.jsonl"],
+  ["eval/vision/RESULTS.md", "vision/RESULTS.md.txt"],
+  ["eval/vision/results/SUMMARY.md", "vision/SUMMARY.md.txt"],
+  ["eval/vision/labels.json", "vision/labels.json"],
+  ["eval/vision/photos/sources.json", "vision/photo-sources.json"],
 ]) {
   if (existsSync(join(repo, src))) cpSync(join(repo, src), join(out, dest));
+}
+
+// Vision benchmark: per-model results and annotated photos (first run of each photo).
+const visionResults = join(repo, "eval", "vision", "results");
+const visionModels = existsSync(visionResults)
+  ? readdirSync(visionResults, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name)
+  : [];
+for (const m of visionModels) {
+  mkdirSync(join(out, "vision", m, "annotated"), { recursive: true });
+  cpSync(join(visionResults, m, "results.jsonl"), join(out, "vision", m, "results.jsonl"));
+  for (const f of readdirSync(join(visionResults, m, "annotated")).filter((f) => f.endsWith("_rep0.jpg"))) {
+    cpSync(join(visionResults, m, "annotated", f), join(out, "vision", m, "annotated", f));
+  }
 }
 
 const links = [
@@ -42,6 +59,12 @@ const links = [
   ["CASES.md.txt", "All 20 held-out cases with their expected answers"],
   ["holdout.jsonl", "Cases as JSON"],
   ...variants.map((v) => [`${v}/results.jsonl`, `Raw scored results: ${v}`]),
+  ["vision/RESULTS.md.txt", "Vision benchmark: Nemotron 3.5 Super VL on 12 real photos (method and results)"],
+  ["vision/SUMMARY.md.txt", "Vision benchmark: score table per model"],
+  ...visionModels.flatMap((m) => [
+    [`vision/${m}/results.jsonl`, `Vision raw results: ${m}`],
+    ...["P01", "P04", "P07", "P11"].map((p) => [`vision/${m}/annotated/${p}_rep0.jpg`, `Annotated photo ${p}: ${m} (green = labelled damage, red = model box)`]),
+  ]),
 ];
 const items = links.map(([href, text]) => `<li><a href="${href}">${text}</a></li>`).join("\n      ");
 writeFileSync(join(out, "index.html"), `<!doctype html>
