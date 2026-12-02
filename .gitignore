@@ -7,3 +7,4 @@ eval/results/**/state.json
 __pycache__/
 public/
 .vercel/
+eval/vision/results/*/annotated/*_rep[1-9].jpg

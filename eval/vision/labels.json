@@ -1,0 +1,29 @@
+{
+  "_status": "DRAFT: labelled by Claude from the photos, not yet checked by a person. A human reviewer must confirm or fix every entry before the scores are submitted.",
+  "_box_format": "Boxes are {x1,y1,x2,y2} on a 0-1000 scale of the image as sent (x from the left, y from the top). 'regions' are generous areas that count as the defect; a predicted box hits when its centre falls inside any region.",
+  "photos": {
+    "P01": {"is_defect": true, "categories": ["pothole"], "note": "Street with many potholes, several water-filled",
+            "regions": [[109, 712, 313, 967], [586, 762, 680, 832], [816, 773, 879, 832], [605, 489, 684, 527],
+                        [254, 346, 422, 653], [559, 416, 762, 463], [848, 401, 988, 472]]},
+    "P02": {"is_defect": true, "categories": ["crack", "pothole"], "note": "Alligator cracking and patched holes on a lane",
+            "regions": [[156, 294, 859, 845]]},
+    "P03": {"is_defect": true, "categories": ["pothole"], "note": "Single pothole with loose aggregate",
+            "regions": [[117, 276, 379, 432]]},
+    "P04": {"is_defect": true, "categories": ["pothole"], "note": "Pothole inside cracked, patched asphalt",
+            "regions": [[344, 448, 703, 667]]},
+    "P05": {"is_defect": true, "categories": ["pothole"], "note": "Pothole at the kerb edge next to paving",
+            "regions": [[293, 344, 586, 583]]},
+    "P06": {"is_defect": true, "categories": ["pothole", "other_damage", "crack"], "note": "Patched, ravelled road with many small holes",
+            "regions": [[78, 291, 898, 887]]},
+    "P07": {"is_defect": true, "categories": ["sidewalk_damage", "pothole"], "note": "Missing paving blocks on a sidewalk",
+            "regions": [[11, 150, 854, 665]]},
+    "P08": {"is_defect": true, "categories": ["other_damage", "crack"], "note": "Asphalt heave and break-up in a car park",
+            "regions": [[78, 208, 594, 520]]},
+    "P09": {"is_defect": true, "categories": ["pothole"], "note": "Large pothole at the road edge",
+            "regions": [[406, 463, 922, 902]]},
+    "P10": {"is_defect": true, "categories": ["pothole"], "note": "Gravel-filled pothole in cracked asphalt",
+            "regions": [[367, 357, 766, 586]]},
+    "P11": {"is_defect": false, "categories": ["none"], "note": "Intact sidewalk in an underpass, bus on the road", "regions": []},
+    "P12": {"is_defect": false, "categories": ["none"], "note": "Intact rural road", "regions": []}
+  }
+}
