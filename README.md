@@ -2,10 +2,11 @@
 
 StreetProof helps a municipal road inspector investigate a pavement defect reported after utility works. Given a resident's description and nearby work orders, the proposed agent finds the records that fit, quotes the evidence, and drafts the next inspection step for a human to approve.
 
-**Project stage:** Hackathon concept. This repository contains the product brief, demo scenario, and evaluation plan. The agent and municipal integrations are planned work.
+The local demo includes photo reporting, shared voting, and inspector review.
 
 ## Implementation and business plan
 
+- [Run the frontend and backend together](docs/backend.md)
 - [Implementation sequence, tests and improvement priorities](docs/implementation-plan.md)
 - [Cloud Run deployment and rollback runbook](docs/deployment.md)
 - [Business model, pilot pricing and buyer economics](docs/business-model.md)

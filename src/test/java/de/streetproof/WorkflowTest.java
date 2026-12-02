@@ -15,6 +15,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
@@ -110,6 +111,52 @@ class WorkflowTest {
                 .andExpect(jsonPath("$.estimate.high.total").value(825))
                 .andExpect(jsonPath("$.caseId").doesNotExist())
                 .andExpect(jsonPath("$.estimate.measurementSource").doesNotExist());
+    }
+
+    @Test
+    void photoTicketIsSharedAndReachesInspectorWorkflow() throws Exception {
+        byte[] image = java.util.Base64.getDecoder().decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRaoAAAAASUVORK5CYII=");
+        var photo = new MockMultipartFile("photo", "street.png", "image/png", image);
+        var submit = multipart("/api/tickets").file(photo).param("street", "Beispielstraße")
+                .param("text", "Hole outside 18, on the bakery side").cookie(session)
+                .header("Idempotency-Key", "photo-ticket");
+        var result = json.readTree(mvc.perform(submit).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsByteArray());
+        String ticketId = result.path("id").asText();
+        assertThat(ticketId).isNotBlank();
+        mvc.perform(submit).andExpect(status().isCreated()).andExpect(jsonPath("$.id").value(ticketId));
+        mvc.perform(multipart("/api/tickets").param("street", "Beispielstraße").param("text", "Hole")
+                .cookie(session).header("Idempotency-Key", "missing-photo")).andExpect(status().isUnprocessableEntity());
+        var invalidPhoto = new MockMultipartFile("photo", "street.png", "image/png", new byte[]{1, 2, 3});
+        mvc.perform(multipart("/api/tickets").file(invalidPhoto).param("street", "Beispielstraße").param("text", "Hole")
+                .cookie(session).header("Idempotency-Key", "invalid-photo")).andExpect(status().isUnprocessableEntity());
+
+        var visitor = mvc.perform(get("/api/tickets")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].id").value(ticketId)).andExpect(jsonPath("$.items[0].text").doesNotExist())
+                .andReturn().getResponse();
+        var secondSession = new Cookie("sp-demo", visitor.getHeader("Set-Cookie").split("[=;]", 3)[1]);
+        mvc.perform(get("/api/tickets/" + ticketId + "/photo").cookie(secondSession))
+                .andExpect(status().isOk()).andExpect(content().contentType("image/jpeg"));
+        for (int i = 0; i < 2; i++) mvc.perform(put("/api/tickets/" + ticketId + "/vote").cookie(secondSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.votes").value(1));
+        mvc.perform(get("/api/tickets").cookie(session)).andExpect(jsonPath("$.items[0].votes").value(1))
+                .andExpect(jsonPath("$.items[0].voted").value(false));
+
+        var reports = json.readTree(mvc.perform(get("/api/reports").cookie(secondSession)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray());
+        String reportId = reports.path("items").get(0).path("id").asText();
+        String path = "/api/reports/" + reportId;
+        mvc.perform(get(path + "/photo").cookie(secondSession)).andExpect(status().isOk())
+                .andExpect(content().contentType("image/jpeg"));
+        var decision = call(post(path + "/investigations"), "photo-investigation", "{\"version\":1}", 200);
+        var receipt = call(post(path + "/approvals"), "photo-approval", approval(decision.path("id").asText(), 1), 200);
+        mvc.perform(get("/api/queue").cookie(session)).andExpect(jsonPath("$.items[0].id").value(receipt.path("id").asText()));
+        call(post(path + "/outcomes"), "photo-outcome",
+                "{\"version\":2,\"status\":\"repaired\",\"finding\":\"Surface repaired\",\"evidenceReference\":\"site visit\"}", 200);
+        mvc.perform(get("/api/tickets").cookie(secondSession)).andExpect(jsonPath("$.items[0].status").value("repaired"));
+        mvc.perform(delete("/api/tickets/" + ticketId + "/vote").cookie(secondSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.votes").value(0));
     }
 
     @Test

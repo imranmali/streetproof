@@ -1,64 +1,72 @@
 import { ApiError } from "./errors"
-import { parseCase, parseCaseList, parseReceipt, parseSession } from "./parse"
-import type { ApprovalRequest, Receipt, StreetproofApi } from "./types"
+import type { Draft, Page, Receipt, Report, ReportDetail, Ticket } from "./types"
 
 const base = import.meta.env.VITE_API_BASE ?? ""
 
-async function request(path: string, init?: RequestInit): Promise<unknown> {
-  let response: Response
-  try {
-    response = await fetch(`${base}${path}`, {
-      ...init,
-      headers: {
-        Accept: "application/json",
-        ...(init?.body ? { "Content-Type": "application/json" } : {}),
-        ...init?.headers,
-      },
-    })
-  } catch {
-    throw new ApiError(0, "NETWORK", "The inspection service did not respond.")
-  }
-
-  const text = await response.text()
-  let body: unknown = null
-  if (text) {
-    try {
-      body = JSON.parse(text)
-    } catch {
-      throw new ApiError(response.status, "BAD_RESPONSE", "The inspection service returned an unreadable response.")
-    }
-  }
-
-  if (!response.ok) {
-    const record = typeof body === "object" && body !== null ? (body as { code?: unknown; message?: unknown }) : {}
-    const code = typeof record.code === "string" ? record.code : "REQUEST_FAILED"
-    const message = typeof record.message === "string" ? record.message : "The inspection service rejected the request."
-    throw new ApiError(response.status, code, message)
-  }
-
-  return body
+export function apiUrl(path: string) {
+  return `${base}${path}`
 }
 
-export const httpApi: StreetproofApi = {
-  async session() {
-    return parseSession(await request("/api/session"))
-  },
-  async cases() {
-    return parseCaseList(await request("/api/cases"))
-  },
-  async case(id) {
-    return parseCase(await request(`/api/cases/${encodeURIComponent(id)}`))
-  },
-  async approve(id, body: ApprovalRequest): Promise<Receipt> {
-    const receipt = parseReceipt(
-      await request(`/api/cases/${encodeURIComponent(id)}/approvals`, {
-        method: "POST",
-        body: JSON.stringify({ note: body.note }),
-      }),
-    )
-    if (receipt.caseId !== id) {
-      throw new ApiError(500, "RECEIPT_MISMATCH", "The receipt did not match this case.")
-    }
-    return receipt
-  },
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(apiUrl(path), {
+      ...init,
+      headers: { Accept: "application/json", ...init?.headers },
+    })
+  } catch {
+    throw new ApiError(0, "network")
+  }
+
+  const body = await response.json().catch(() => null)
+  if (!response.ok) {
+    throw new ApiError(response.status, body?.code ?? "request_failed", body?.fields?.[0])
+  }
+  if (body === null) {
+    throw new ApiError(response.status, "bad_response")
+  }
+  return body as T
+}
+
+function pagePath(path: string, cursor?: string) {
+  return cursor ? `${path}?cursor=${encodeURIComponent(cursor)}` : path
+}
+
+export function reportPath(id: string) {
+  return `/api/reports/${encodeURIComponent(id)}`
+}
+
+function post<T>(path: string, key: string, body: object) {
+  return request<T>(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+    body: JSON.stringify(body),
+  })
+}
+
+export const api = {
+  tickets: (cursor?: string) => request<Page<Ticket>>(pagePath("/api/tickets", cursor)),
+  submitTicket: (body: FormData, key: string) =>
+    request<Ticket>("/api/tickets", { method: "POST", headers: { "Idempotency-Key": key }, body }),
+  vote: (id: string, active: boolean) =>
+    request<Pick<Ticket, "votes" | "voted">>(`/api/tickets/${encodeURIComponent(id)}/vote`, {
+      method: active ? "PUT" : "DELETE",
+    }),
+  reports: (cursor?: string) => request<Page<Report>>(pagePath("/api/reports", cursor)),
+  report: (id: string) => request<ReportDetail>(reportPath(id)),
+  investigation: (id: string, runId: string) =>
+    request<Draft>(`${reportPath(id)}/investigations/${encodeURIComponent(runId)}`),
+  investigate: (id: string, version: number, key: string) =>
+    post<Draft>(`${reportPath(id)}/investigations`, key, { version }),
+  clarify: (id: string, version: number, answer: string, key: string) =>
+    post<Report>(`${reportPath(id)}/clarifications`, key, { version, answer }),
+  approve: (id: string, draft: Draft, key: string) =>
+    post<Receipt>(`${reportPath(id)}/approvals`, key, {
+      decisionId: draft.id,
+      expectedSourceVersions: Object.fromEntries(
+        draft.citations?.map(({ recordId, version }) => [recordId, version]) ?? [],
+      ),
+    }),
+  outcome: (id: string, version: number, status: "inspected" | "repaired", finding: string, evidenceReference: string, key: string) =>
+    post(`${reportPath(id)}/outcomes`, key, { version, status, finding, evidenceReference }),
 }

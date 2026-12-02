@@ -170,3 +170,45 @@ h2 {
   .board-head, .foot { align-items: flex-start; flex-direction: column; }
   .foot { padding: 28px 0; }
 }
+
+.muted { color: var(--muted); }
+.error { color: #962c25; }
+.more { margin-top: 20px; }
+
+.report-form { margin-top: 18px; max-width: 34rem; }
+.report-form fieldset { display: grid; gap: 12px; margin: 0; padding: 0; border: 0; }
+.report-form label { display: grid; gap: 5px; font-weight: 650; }
+.report-form :is(input, textarea, select) {
+  width: 100%;
+  border: 1px solid #c9c0b4;
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+  padding: 10px 12px;
+  font: inherit;
+  font-weight: 400;
+}
+.report-form textarea { resize: vertical; }
+.report-form p { margin: 0; font-size: 0.9rem; }
+.report-form button { justify-self: start; }
+.ticket-status { margin: 4px 0 0; color: var(--muted); font-size: 0.88rem; }
+.inspector { max-width: 800px; padding-block: 36px 64px; }
+.inspector h1 { font-size: clamp(2.4rem, 5vw, 3.75rem); margin-bottom: 8px; overflow-wrap: anywhere; }
+.inspection-photo { display: block; width: min(100%, 560px); border-radius: 18px; }
+.report-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.panel { margin-top: 20px; padding: 22px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+.panel details { margin: 10px 0; }
+.panel .actions { margin-top: 12px; }
+.report-list { list-style: none; margin: 0; padding: 0; }
+.report-list li + li { margin-top: 12px; }
+.report-list a {
+  display: grid;
+  gap: 6px;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.report-list a:hover strong { text-decoration: underline; }

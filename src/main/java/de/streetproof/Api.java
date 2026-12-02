@@ -81,6 +81,11 @@ class Api {
         return fault(new Fault(400, "malformed_request"), request);
     }
 
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    ResponseEntity<Map<String, Object>> oversizedPhoto(HttpServletRequest request) {
+        return fault(new Fault(413, "photo_too_large", "photo"), request);
+    }
+
     @ExceptionHandler(Store.Unavailable.class)
     ResponseEntity<Map<String, Object>> unavailable(Store.Unavailable ignored, HttpServletRequest request) {
         return fault(new Fault(503, "storage_unavailable"), request);

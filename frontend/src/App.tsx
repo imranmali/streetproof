@@ -1,79 +1,133 @@
-import { useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
+import type { FormEvent } from "react"
+import { messageFrom } from "./api/errors"
+import { api, apiUrl } from "./api/http"
+import type { Ticket } from "./api/types"
+import { statusLabel } from "./status"
 
-interface Ticket {
-  id: string
-  ticket: string
-  image: string
-  votes: number
-  voted: boolean
-}
-
-const STORAGE_KEY = "streetproof.tickets"
-
-function loadTickets(): Ticket[] {
+async function preparePhoto(file: File): Promise<Blob> {
+  const url = URL.createObjectURL(file)
   try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]")
-    if (!Array.isArray(parsed)) return []
-    return parsed.filter((item): item is Ticket => {
-      if (typeof item !== "object" || item === null) return false
-      const ticket = item as Partial<Ticket>
-      return typeof ticket.id === "string" && typeof ticket.ticket === "string" && typeof ticket.image === "string"
-    }).map((item) => ({ ...item, votes: Number(item.votes) || 0, voted: Boolean(item.voted) }))
-  } catch {
-    return []
+    const image = new Image()
+    image.src = url
+    await image.decode()
+    const scale = Math.min(1, 1280 / Math.max(image.naturalWidth, image.naturalHeight))
+    const canvas = document.createElement("canvas")
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale))
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale))
+    const context = canvas.getContext("2d", { alpha: false })
+    if (!context) throw new Error("Could not prepare photo")
+    context.fillStyle = "#fff"
+    context.fillRect(0, 0, canvas.width, canvas.height)
+    context.drawImage(image, 0, 0, canvas.width, canvas.height)
+    const photo = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.86))
+    if (!photo) throw new Error("Could not prepare photo")
+    return photo
+  } finally {
+    URL.revokeObjectURL(url)
   }
-}
-
-function nextTicket(items: Ticket[]): string {
-  const used = new Set(items.map((item) => item.ticket))
-  let ticket = ""
-  do {
-    ticket = `SP-${1000 + Math.floor(Math.random() * 9000)}`
-  } while (used.has(ticket))
-  return ticket
 }
 
 export function App() {
   const cameraRef = useRef<HTMLInputElement>(null)
   const uploadRef = useRef<HTMLInputElement>(null)
-  const [pending, setPending] = useState("")
-  const [tickets, setTickets] = useState<Ticket[]>(() => loadTickets())
-  const [analyzing, setAnalyzing] = useState(false)
-  const ready = pending.length > 0 && !analyzing
-  const analyzeLabel = useMemo(() => (analyzing ? "Analyzing" : "Analyze"), [analyzing])
+  const submitKey = useRef<string | null>(null)
+  const [photo, setPhoto] = useState<Blob | null>(null)
+  const [preview, setPreview] = useState("")
+  const [preparing, setPreparing] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [formError, setFormError] = useState("")
+  const [confirmation, setConfirmation] = useState("")
+  const [tickets, setTickets] = useState<Ticket[]>([])
+  const [cursor, setCursor] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [voting, setVoting] = useState<string | null>(null)
+  const [boardError, setBoardError] = useState("")
 
-  function persist(next: Ticket[]) {
-    setTickets(next)
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+  const loadTickets = useCallback(async (next?: string) => {
+    setLoading(true)
+    setBoardError("")
+    try {
+      const page = await api.tickets(next)
+      setTickets((current) => next
+        ? [...current, ...page.items.filter((item) => current.every(({ id }) => id !== item.id))]
+        : page.items)
+      setCursor(page.nextCursor)
+    } catch (error) {
+      setBoardError(messageFrom(error))
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => { void loadTickets() }, [loadTickets])
+  useEffect(() => {
+    if (!photo) {
+      setPreview("")
+      return
+    }
+    const url = URL.createObjectURL(photo)
+    setPreview(url)
+    return () => URL.revokeObjectURL(url)
+  }, [photo])
+
+  async function selectFile(input: HTMLInputElement) {
+    const file = input.files?.[0]
+    input.value = ""
+    if (!file) return
+    submitKey.current = null
+    setFormError("")
+    setConfirmation("")
+    setPreparing(true)
+    setPhoto(null)
+    try {
+      setPhoto(await preparePhoto(file))
+    } catch {
+      setFormError("This photo could not be opened. Try a JPEG or PNG.")
+    } finally {
+      setPreparing(false)
+    }
   }
 
-  function useFile(file: File | undefined) {
-    if (!file || !file.type.startsWith("image/")) return
-    const reader = new FileReader()
-    reader.onload = () => setPending(typeof reader.result === "string" ? reader.result : "")
-    reader.readAsDataURL(file)
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!photo || loading || submitting) return
+    const form = event.currentTarget
+    const body = new FormData(form)
+    body.set("street", String(body.get("street")).trim())
+    body.set("text", String(body.get("text")).trim())
+    body.set("photo", photo, "street-photo.jpg")
+    const key = submitKey.current ??= crypto.randomUUID()
+    setSubmitting(true)
+    setFormError("")
+    try {
+      const ticket = await api.submitTicket(body, key)
+      setTickets((current) => current.some(({ id }) => id === ticket.id) ? current : [ticket, ...current])
+      setConfirmation(`${ticket.ticket} was submitted.`)
+      setPhoto(null)
+      form.reset()
+      submitKey.current = null
+    } catch (error) {
+      setFormError(messageFrom(error))
+    } finally {
+      setSubmitting(false)
+    }
   }
 
-  function analyze() {
-    if (!pending || analyzing) return
-    const image = pending
-    setAnalyzing(true)
-    window.setTimeout(() => {
-      const ticket: Ticket = { id: crypto.randomUUID(), ticket: nextTicket(tickets), image, votes: 0, voted: false }
-      persist([ticket, ...tickets])
-      setPending("")
-      setAnalyzing(false)
-    }, 500)
-  }
-
-  function vote(id: string) {
-    persist(
-      tickets.map((item) => {
-        if (item.id !== id) return item
-        const voted = !item.voted
-        return { ...item, voted, votes: Math.max(0, item.votes + (voted ? 1 : -1)) }
-      }),
-    )
+  async function vote(ticket: Ticket) {
+    if (voting || loading) return
+    setVoting(ticket.id)
+    setBoardError("")
+    try {
+      const result = await api.vote(ticket.id, !ticket.voted)
+      setTickets((current) => current.map((item) => item.id === ticket.id
+        ? { ...item, votes: result.votes, voted: result.voted }
+        : item))
+    } catch (error) {
+      setBoardError(messageFrom(error))
+    } finally {
+      setVoting(null)
+    }
   }
 
   return (
@@ -88,7 +142,10 @@ export function App() {
             </svg>
             StreetProof
           </a>
-          <a className="nav" href="#tickets">Open tickets</a>
+          <nav className="actions" aria-label="Main">
+            <a className="nav" href="#tickets">Street tickets</a>
+            <a className="nav" href="/inspect/reports">Inspector desk</a>
+          </nav>
         </div>
       </header>
       <main>
@@ -98,47 +155,66 @@ export function App() {
               <p className="eyebrow">City reports</p>
               <h1>A photo becomes a public ticket.</h1>
               <p className="lede">Take a picture of a street problem, or upload one you already have.</p>
-              {pending ? <img className="preview" src={pending} alt="" /> : null}
+              {preview && <img className="preview" src={preview} alt="Selected street photo" />}
               <div className="actions">
-                <button type="button" className="action" onClick={() => cameraRef.current?.click()}>Take photo</button>
-                <button type="button" className="action" onClick={() => uploadRef.current?.click()}>Upload</button>
-                <button type="button" className={ready ? "action ready" : "action"} disabled={!ready} onClick={analyze}>{analyzeLabel}</button>
+                <button type="button" className="action" disabled={preparing || submitting} onClick={() => cameraRef.current?.click()}>Take photo</button>
+                <button type="button" className="action" disabled={preparing || submitting} onClick={() => uploadRef.current?.click()}>Upload photo</button>
               </div>
+              <form className="report-form" onSubmit={submit} onChange={() => { submitKey.current = null }}>
+                <fieldset disabled={submitting}>
+                  <label>Street name<input name="street" required maxLength={200} /></label>
+                  <label>What needs attention?<textarea name="text" required maxLength={4000} rows={3}
+                    placeholder="Include a house number, street side, or nearby landmark." /></label>
+                  <p className="muted">The photo will be public. Your description and street name go to inspectors.</p>
+                  <button className="action ready" disabled={!photo || loading || submitting}>
+                    {submitting ? "Submitting…" : "Submit report"}
+                  </button>
+                </fieldset>
+              </form>
+              {preparing && <p role="status">Preparing photo…</p>}
+              {confirmation && <p role="status">{confirmation}</p>}
+              {formError && <p className="error" role="alert">{formError}</p>}
             </div>
             <CityArt />
           </div>
         </section>
         <section className="board wrap" id="tickets">
           <div className="board-head">
-            <h2>Open tickets</h2>
-            <p>Anyone passing by can upvote.</p>
+            <h2>Street tickets</h2>
+            <button type="button" className="action" disabled={loading || Boolean(voting) || submitting} onClick={() => void loadTickets()}>Refresh tickets</button>
           </div>
+          {boardError && <p className="error" role="alert">{boardError}</p>}
+          {loading && <p role="status">Loading tickets…</p>}
+          {!loading && !boardError && tickets.length === 0 && <p className="muted">There are no street tickets yet.</p>}
           <div className="cards">
-            {tickets.map((item) => (
-              <article className="card" key={item.id}>
-                <img src={item.image} alt="" />
+            {tickets.map((ticket) => (
+              <article className="card" key={ticket.id}>
+                <img src={apiUrl(ticket.photoUrl)} alt={`Street photo for ${ticket.ticket}`} loading="lazy" />
                 <div className="card-row">
-                  <p className="ticket">{item.ticket}</p>
-                  <button type="button" className={item.voted ? "vote on" : "vote"} aria-pressed={item.voted} aria-label={`Upvote ${item.ticket}`} onClick={() => vote(item.id)}>
+                  <div>
+                    <p className="ticket">{ticket.ticket}</p>
+                    <p className="ticket-status">{statusLabel[ticket.status]}</p>
+                  </div>
+                  <button type="button" className={ticket.voted ? "vote on" : "vote"} aria-pressed={ticket.voted}
+                    aria-label={`Upvote ${ticket.ticket}`} disabled={loading || Boolean(voting)} onClick={() => void vote(ticket)}>
                     <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
                       <path d="M7 2.2 11.2 8H8.2V11.8H5.8V8H2.8L7 2.2Z" fill="currentColor" />
                     </svg>
-                    <span>{item.votes}</span>
+                    <span>{ticket.votes}</span>
                   </button>
                 </div>
               </article>
             ))}
           </div>
+          {cursor && <button type="button" className="action more" disabled={loading || Boolean(voting) || submitting}
+            onClick={() => void loadTickets(cursor)}>Load more tickets</button>}
         </section>
       </main>
       <footer className="site-footer">
-        <div className="wrap foot">
-          <p><strong>StreetProof</strong></p>
-          <p>Street problems, filed in public.</p>
-        </div>
+        <div className="wrap foot"><p><strong>StreetProof</strong></p><p>Street problems, filed in public.</p></div>
       </footer>
-      <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={(event) => useFile(event.target.files?.[0])} />
-      <input ref={uploadRef} type="file" accept="image/*" hidden onChange={(event) => useFile(event.target.files?.[0])} />
+      <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={(event) => void selectFile(event.currentTarget)} />
+      <input ref={uploadRef} type="file" accept="image/*" hidden onChange={(event) => void selectFile(event.currentTarget)} />
     </>
   )
 }

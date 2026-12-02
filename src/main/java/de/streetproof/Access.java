@@ -58,10 +58,13 @@ class Access {
                 response.setHeader("X-Request-Id", requestId);
                 response.setHeader("Cache-Control", "no-store");
                 String path = request.getRequestURI().substring(request.getContextPath().length());
-                boolean publicRoute = path.startsWith("/api/petitions") || path.startsWith("/api/my/");
+                boolean ticketRoute = path.equals("/api/tickets") || path.startsWith("/api/tickets/");
+                boolean publicRoute = ticketRoute || path.startsWith("/api/petitions") || path.startsWith("/api/my/");
                 boolean safe = Set.of("GET", "HEAD", "OPTIONS").contains(request.getMethod());
                 try {
                     if (path.startsWith("/api/")) {
+                        boolean sharedDemo = tokens == null && surface.equals("local");
+                        if (ticketRoute && tokens == null && !sharedDemo) throw missing();
                         if ((!publicRoute && surface.equals("public")) || (publicRoute && surface.equals("private"))) {
                             throw missing();
                         }
@@ -74,6 +77,7 @@ class Access {
                                 throw new Fault(403, "origin_denied");
                             }
                             String subject = demoSession(store, request, response, secureCookie);
+                            request.setAttribute("sharedDemo", sharedDemo);
                             request.setAttribute("actor", new Actor("demo:" + subject, "berlin", subject,
                                     publicRoute ? "resident" : "admin", true));
                         } else {

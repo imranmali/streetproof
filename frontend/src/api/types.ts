@@ -1,84 +1,53 @@
-/**
- * StreetProof inspector API. The UI calls these paths on the same origin.
- *
- * GET  /api/session
- * GET  /api/cases
- * GET  /api/cases/:id
- * POST /api/cases/:id/approvals   body: { note: string }
- *
- * A repeat approval returns 200 with the original receipt and the same id.
- * A blocked case returns 409 { code: "NOT_ELIGIBLE", message }.
- * Live mode without a key or model id returns 503 { code: "MODEL_NOT_CONFIGURED", message }.
- * Session error codes are MODEL_KEY_MISSING and MODEL_ID_MISSING.
- */
-
-export type ModelMode = "stub" | "live"
-export type CaseKind = "completed_work" | "incomplete_work" | "referral"
-
-export interface SessionError {
-  code: "MODEL_KEY_MISSING" | "MODEL_ID_MISSING"
-  message: string
+export interface Page<T> {
+  items: T[]
+  nextCursor: string | null
 }
 
-export interface Session {
-  streetproofMode: string
-  modelMode: ModelMode
-  modelConfigured: boolean
-  modelLabel: string
-  dispatchEnabled: boolean
-  error: SessionError | null
-}
+export type ReportStatus = "reported" | "referred" | "inspected" | "repaired"
 
-export interface CaseSummary {
+export interface Ticket {
   id: string
-  title: string
-  kind: CaseKind
-  address: string
-  eligible: boolean
-  receiptId: string | null
+  ticket: string
+  photoUrl: string
+  status: ReportStatus
+  votes: number
+  voted: boolean
 }
 
-export interface Evidence {
+export interface Report {
   id: string
-  label: string
-  detail: string
+  version: number
+  text: string
+  street: string
+  status: ReportStatus
+  ticketId?: string
 }
 
-export interface Citation {
+export interface Candidate {
   id: string
-  source: string
-  excerpt: string
+  version: number
+  permit: string
+  crewNote: string
 }
 
-export interface Assessment {
-  summary: string
-  eligible: boolean
-  reason: string
-  citations: Citation[]
+export interface Draft {
+  id: string
+  caseVersion: number
+  status: "running" | "completed" | "manual_review"
+  action?: "inspect_completed_work" | "check_active_job" | "clarify_location" | "manual_review"
+  rationale?: string
+  clarification?: string | null
+  citations?: { recordId: string; version: number; field: string; quote: string }[]
+  providerStatus?: "stub" | "live" | "degraded"
+}
+
+export interface ReportDetail {
+  report: Report
+  draft: Draft | null
+  candidates: Candidate[]
 }
 
 export interface Receipt {
   id: string
-  caseId: string
-  approvedAt: string
-  note: string
-}
-
-export interface CaseRecord extends CaseSummary {
-  summary: string
-  evidence: Evidence[]
-  assessment: Assessment
-  receipt: Receipt | null
-}
-
-export interface ApprovalRequest {
-  note: string
-}
-
-export interface StreetproofApi {
-  session(): Promise<Session>
-  cases(): Promise<{ cases: CaseSummary[] }>
-  case(id: string): Promise<CaseRecord>
-  approve(id: string, body: ApprovalRequest): Promise<Receipt>
-  clearDemoReceipts?(): Promise<void>
+  delivery: "queued" | "local"
 }

@@ -1,15 +1,27 @@
 # StreetProof backend
 
-This branch implements the Java 21 Spring Boot backend. It serves JSON APIs for a frontend and starts with synthetic data. The API routes in the [full-stack design](../openspec/changes/define-full-stack-contracts/design.md) describe the frontend integration.
+The Java 21 Spring Boot backend serves the StreetProof APIs. The React app uses those APIs for the public ticket board and inspector desk. The [full-stack design](../openspec/changes/define-full-stack-contracts/design.md) describes the inspection and petition contracts.
 
 ## Run locally
 
 ```bash
 sh ./mvnw verify
-STREETPROOF_STORE=memory STREETPROOF_SURFACE=local STREETPROOF_SECURE_COOKIE=false sh ./mvnw spring-boot:run
+STREETPROOF_STORE=memory STREETPROOF_SURFACE=local STREETPROOF_SECURE_COOKIE=false \
+  STREETPROOF_DEMO_ORIGIN=http://localhost:5173 sh ./mvnw spring-boot:run
 ```
 
+In a second terminal, run `cd frontend`, `npm install`, and `npm run dev`. Open `http://localhost:5173`. Vite proxies the API to Spring on port 8080.
+
 Memory mode is for synthetic development and loses state on restart. For persistent local development run `docker compose up -d firestore`, then use `FIRESTORE_EMULATOR_HOST=127.0.0.1:8085 GOOGLE_CLOUD_PROJECT=demo-streetproof STREETPROOF_STORE=firestore` with the same local-surface and cookie settings.
+
+## Try the photo ticket flow
+
+1. Select **Take photo** or **Upload photo**, choose a synthetic image, enter `Beispielstraße` as the street name and `Hole outside 18, on the bakery side` as the description. Submit the report.
+2. Open the board in another browser profile to see the same ticket and upvote it. Refresh the first board to see the shared count. Each demo session can add or withdraw its own vote.
+3. Open **Inspector desk**, select the report, and review its photo. Run the investigation, review the F-42 citations, and approve the referral to the local queue.
+4. Record an inspected or repaired outcome. Refresh the public board to see the new status.
+
+The public ticket shows the normalized photo, ticket number, status and votes. The street name and description are stored with the inspector report. The backend strips image metadata before storage. The existing model workflow uses the description and works evidence, and the inspector sees the photo during review. The React flow uses the local demo session. Pilot use requires resident and inspector sign-in through the configured OIDC provider and the public/private deployment setup.
 
 ## Inspect a report
 

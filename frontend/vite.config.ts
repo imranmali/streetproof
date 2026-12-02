@@ -1,8 +1,8 @@
 import { defineConfig } from "vite"
 import react from "@vitejs/plugin-react"
 
-// Static build for the API host to serve at the site root.
-// Dev requests to /api and /health proxy to the Spring Boot app when the mock is off.
+// Serve the static build and the API on the same origin.
+// Vite proxies local dev and preview requests to Spring Boot.
 export default defineConfig({
   plugins: [react()],
   server: {
