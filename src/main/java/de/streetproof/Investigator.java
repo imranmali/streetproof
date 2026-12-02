@@ -28,8 +28,9 @@ class Investigator {
             Do not assign fault. When the evidence does not establish a job, use clarify_location or manual_review.
             Return one JSON object with action, jobId, citations, rationale, clarification and missingEvidence.
             Actions: inspect_completed_work, check_active_job, clarify_location, manual_review.
-            For a referral cite the permit and crewNote from the same retrieved job. Each citation needs
-            recordId, version, field and exact quote. Inspect completed work only with confirmed final installation.
+            For a referral cite the permit and crewNote from the same retrieved job. Each citation is an object
+            {"recordId": "...", "version": 1, "field": "permit" or "crewNote", "quote": "..."} where quote is copied
+            character for character from that field. Inspect completed work only with confirmed final installation.
             When evidence is insufficient, supply missingEvidence items with question, source and decisionImpact.
             """;
     private final ObjectMapper json;
@@ -66,6 +67,8 @@ class Investigator {
         } catch (Exception failure) {
             if (failure instanceof InterruptedException) Thread.currentThread().interrupt();
             status = "degraded";
+            LOG.warn("investigation degraded requestId={} cause={} detail={}", requestId,
+                    failure.getClass().getSimpleName(), String.valueOf(failure.getMessage()).replaceAll("\s+", " "));
             result = fallback("manual_review", "Review the records without a provider recommendation.");
         }
         long millis = Duration.ofNanos(System.nanoTime() - start).toMillis();
@@ -108,7 +111,7 @@ class Investigator {
         for (int turn = 0; turn < 8; turn++) {
             long remaining = deadline - System.nanoTime();
             if (remaining <= 0) break;
-            var payload = data("model", model, "messages", messages, "tools", tools, "max_tokens", 1600);
+            var payload = data("model", model, "messages", messages, "tools", tools, "max_tokens", 4096);
             var request = HttpRequest.newBuilder(endpoint).timeout(Duration.ofNanos(remaining))
                     .header("Authorization", "Bearer " + key).header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(payload))).build();
@@ -171,15 +174,24 @@ class Investigator {
                 continue;
             }
             try {
-                var proposed = json.readValue(message.path("content").asText(), JSON);
+                var proposed = json.readValue(jsonObject(message.path("content").asText()), JSON);
                 return verify(proposed, read);
             } catch (RuntimeException | com.fasterxml.jackson.core.JsonProcessingException invalid) {
+                LOG.info("provider answer rejected: {} {}", invalid.getMessage(),
+                        invalid instanceof Api.Fault fault && fault.field != null ? fault.field : invalid.getClass().getSimpleName());
                 if (repaired) break;
                 repaired = true;
                 messages.add(data("role", "user", "content", "Return valid JSON with scoped exact citations, or request manual review."));
             }
         }
         throw new IllegalStateException("No valid provider result");
+    }
+
+    /** Reasoning models may wrap the answer in <think> blocks or markdown fences; keep only the JSON object. */
+    static String jsonObject(String content) {
+        String text = content == null ? "" : content.replaceAll("(?s)<think>.*?</think>", "");
+        int start = text.indexOf('{'), end = text.lastIndexOf('}');
+        return start >= 0 && end > start ? text.substring(start, end + 1) : text;
     }
 
     private Map<String, Object> verify(Map<String, Object> result, List<Map<String, Object>> read) {
