@@ -7,12 +7,12 @@ This is the deployment target for the proposed application. The concept reposito
 From the release commit, the implementation must provide `mvnw`, a root Dockerfile, and a Compose service named `firestore` that publishes the emulator on localhost:8085. The same application container must serve the UI and API on `0.0.0.0:$PORT`. Cloud Run terminates TLS. Run the offline checks, then one capped synthetic test using the event-approved live model. Never pass partner data to the demo.
 
 ```bash
-./mvnw verify
+sh ./mvnw verify
 docker compose up -d firestore
 export FIRESTORE_EMULATOR_HOST=127.0.0.1:8085
 export GOOGLE_CLOUD_PROJECT=demo-streetproof
 export STREETPROOF_MODE=demo MODEL_MODE=stub PORT=8080
-./mvnw spring-boot:run
+sh ./mvnw spring-boot:run
 ```
 
 In another terminal, open localhost:8080, run the three seeded scenarios and approve one eligible inspection. Restart the app and verify its receipt persists. CI must also run the emulator integration suite and browser tests. The stub must be visibly labelled, and live mode must fail clearly if its key or model ID is missing.
