@@ -1,0 +1,35 @@
+{
+  "metrics": [
+    {
+      "id": "decision_correct",
+      "label": "Correct",
+      "kind": "binary"
+    },
+    {
+      "id": "action_correct",
+      "label": "Action ok",
+      "kind": "binary"
+    },
+    {
+      "id": "supported_correct",
+      "label": "Correct+cited",
+      "kind": "binary"
+    },
+    {
+      "id": "unsupported_referral",
+      "label": "Bad referral",
+      "kind": "binary",
+      "lower_is_better": true
+    }
+  ],
+  "perf_fields": [
+    {
+      "id": "latency_s",
+      "label": "Latency s"
+    },
+    {
+      "id": "tool_calls",
+      "label": "Tool calls"
+    }
+  ]
+}

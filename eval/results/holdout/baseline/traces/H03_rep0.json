@@ -1,0 +1,23 @@
+[
+  {
+    "role": "system",
+    "content": "street-rule baseline (deterministic, no model)"
+  },
+  {
+    "role": "user",
+    "content": "{\n  \"text\": \"The footpath outside 32 has dropped about 3 cm since the cable works.\",\n  \"street\": \"Gerberweg\",\n  \"date\": \"2026-11-20\",\n  \"pin\": {\n    \"lat\": 52.5199,\n    \"lon\": 13.40192\n  }\n}"
+  },
+  {
+    "role": "tool_call",
+    "name": "find_jobs",
+    "content": "{\n  \"street\": \"Gerberweg\",\n  \"pin\": {\n    \"lat\": 52.5199,\n    \"lon\": 13.40192\n  }\n}"
+  },
+  {
+    "role": "tool_result",
+    "content": "[\"E-06\", \"E-04\"]"
+  },
+  {
+    "role": "assistant",
+    "content": "{\n  \"action\": \"inspect_completed_work\",\n  \"jobId\": \"E-06\",\n  \"citations\": [],\n  \"rationale\": \"Nearest job on the reported street.\"\n}"
+  }
+]

@@ -1,0 +1,23 @@
+[
+  {
+    "role": "system",
+    "content": "street-rule baseline (deterministic, no model)"
+  },
+  {
+    "role": "user",
+    "content": "{\n  \"text\": \"Footpath outside 27 has sunk where they dug last month.\",\n  \"street\": \"Lindenhofstraße\",\n  \"date\": \"2026-11-22\",\n  \"pin\": {\n    \"lat\": 52.5199,\n    \"lon\": 13.40159\n  }\n}"
+  },
+  {
+    "role": "tool_call",
+    "name": "find_jobs",
+    "content": "{\n  \"street\": \"Lindenhofstraße\",\n  \"pin\": {\n    \"lat\": 52.5199,\n    \"lon\": 13.40159\n  }\n}"
+  },
+  {
+    "role": "tool_result",
+    "content": "[\"K-26\", \"K-27\"]"
+  },
+  {
+    "role": "assistant",
+    "content": "{\n  \"action\": \"inspect_completed_work\",\n  \"jobId\": \"K-26\",\n  \"citations\": [],\n  \"rationale\": \"Nearest job on the reported street.\"\n}"
+  }
+]

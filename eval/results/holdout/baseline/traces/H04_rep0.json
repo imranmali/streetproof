@@ -1,0 +1,23 @@
+[
+  {
+    "role": "system",
+    "content": "street-rule baseline (deterministic, no model)"
+  },
+  {
+    "role": "user",
+    "content": "{\n  \"text\": \"Vor der Apotheke, Nr. 5, sind die Gehwegplatten eingesunken.\",\n  \"street\": \"Lindenhofstraße\",\n  \"date\": \"2026-11-15\",\n  \"pin\": {\n    \"lat\": 52.5199,\n    \"lon\": 13.400264\n  }\n}"
+  },
+  {
+    "role": "tool_call",
+    "name": "find_jobs",
+    "content": "{\n  \"street\": \"Lindenhofstraße\",\n  \"pin\": {\n    \"lat\": 52.5199,\n    \"lon\": 13.400264\n  }\n}"
+  },
+  {
+    "role": "tool_result",
+    "content": "[\"F-02\", \"F-05\"]"
+  },
+  {
+    "role": "assistant",
+    "content": "{\n  \"action\": \"inspect_completed_work\",\n  \"jobId\": \"F-02\",\n  \"citations\": [],\n  \"rationale\": \"Nearest job on the reported street.\"\n}"
+  }
+]

@@ -1,3 +1,9 @@
 target/
 .env
 .env.*
+eval/results/**/report.html
+eval/results/**/trajectory/
+eval/results/**/state.json
+__pycache__/
+public/
+.vercel/

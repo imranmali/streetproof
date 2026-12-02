@@ -1,0 +1,23 @@
+[
+  {
+    "role": "system",
+    "content": "street-rule baseline (deterministic, no model)"
+  },
+  {
+    "role": "user",
+    "content": "{\n  \"text\": \"Sunken pavement outside number 41, next to the bus stop.\",\n  \"street\": \"Am Wasserturm\",\n  \"date\": \"2026-11-08\"\n}"
+  },
+  {
+    "role": "tool_call",
+    "name": "find_jobs",
+    "content": "{\n  \"street\": \"Am Wasserturm\",\n  \"pin\": null\n}"
+  },
+  {
+    "role": "tool_result",
+    "content": "[\"G-11\", \"H-03\"]"
+  },
+  {
+    "role": "assistant",
+    "content": "{\n  \"action\": \"inspect_completed_work\",\n  \"jobId\": \"G-11\",\n  \"citations\": [],\n  \"rationale\": \"Nearest job on the reported street.\"\n}"
+  }
+]

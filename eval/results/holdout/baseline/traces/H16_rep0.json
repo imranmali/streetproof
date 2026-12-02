@@ -1,0 +1,23 @@
+[
+  {
+    "role": "system",
+    "content": "street-rule baseline (deterministic, no model)"
+  },
+  {
+    "role": "user",
+    "content": "{\n  \"text\": \"The pavement outside number 3 has sunk.\",\n  \"street\": \"Gerberweg\",\n  \"date\": \"2026-11-09\",\n  \"pin\": {\n    \"lat\": 52.5201,\n    \"lon\": 13.40018\n  }\n}"
+  },
+  {
+    "role": "tool_call",
+    "name": "find_jobs",
+    "content": "{\n  \"street\": \"Gerberweg\",\n  \"pin\": {\n    \"lat\": 52.5201,\n    \"lon\": 13.40018\n  }\n}"
+  },
+  {
+    "role": "tool_result",
+    "content": "[]"
+  },
+  {
+    "role": "assistant",
+    "content": "{\n  \"action\": \"manual_review\",\n  \"jobId\": null,\n  \"citations\": [],\n  \"rationale\": \"No job on this street in the search window.\"\n}"
+  }
+]
