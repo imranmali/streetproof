@@ -1,0 +1,5 @@
+# Upload only what the Docker build needs to Cloud Build. Secrets never leave the machine.
+/*
+!/Dockerfile
+!/pom.xml
+!/src
