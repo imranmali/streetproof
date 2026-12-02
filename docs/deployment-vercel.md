@@ -14,24 +14,19 @@ Old proof links (`/report`, `/baseline/…`, `/vision/…`) redirect to `/proof/
 
 ## Connecting the backend
 
-Vercel can't run the Spring Boot backend. For the public demo, deploy it to Cloud Run with one command:
+The Spring Boot backend runs on Vercel as a container, in a second project `streetproof-api` (https://streetproof-api.vercel.app):
 
-```bash
-SP_PROJECT=<gcp-project-id> bash deploy/cloudrun-deploy.sh
-```
+- **Build:** Root Directory `deploy/api`, with framework `container`. Vercel only gives the Docker build that folder, so `deploy/api/Dockerfile` downloads the backend source from `imranmali/streetproof` `main` and builds the jar.
+- **Environment (production):** `STREETPROOF_MODE=demo`, `STREETPROOF_STORE=memory`, `STREETPROOF_SURFACE=local`, `STREETPROOF_SECURE_COOKIE=true`, `MODEL_MODE=live`, `NEBIUS_BASE_URL`, `NEBIUS_MODEL=nvidia/Nemotron-3.5-Super-VL`, `STREETPROOF_DEMO_ORIGIN=https://streetproof.vercel.app`, and `NEBIUS_API_KEY` as a sensitive variable.
+- **Link:** the site project's `STREETPROOF_API_ORIGIN=https://streetproof-api.vercel.app` makes `/api/*` and `/health/*` on the site proxy to it. The calls are same-origin, so session cookies work.
 
-The script runs a demo profile: in-memory store, a single instance (state resets when it restarts), live Nemotron via Nebius (key in Secret Manager, read from `.env`), and `STREETPROOF_DEMO_ORIGIN` set to the Vercel URL. It prints the backend URL. For a private or pilot deployment, use the [deployment runbook](deployment.md) instead. Then:
+**Limit:** the store is in memory. A cold start (after about 5 minutes idle) or a second instance starts with empty demo state, and sessions or reports created earlier disappear. Use a persistent store before relying on it beyond a live demo.
 
-1. In the Vercel project, set `STREETPROOF_API_ORIGIN` to the backend's https origin, for example `https://streetproof-demo-xxxxx.europe-west3.run.app`. Use no path and no trailing slash.
-2. Redeploy.
-
-API calls then go same-origin through Vercel, so the backend's session cookies keep working. Without the variable, `/api/*` returns a 503 JSON `backend_unavailable` and the app shows its error state.
-
-The backend has to accept unauthenticated requests from Vercel's proxy. The runbook's private service (`--no-allow-unauthenticated`) won't answer them, so only make the demo backend public if it holds synthetic data alone.
+For Google Cloud instead, `SP_PROJECT=<id> bash deploy/cloudrun-deploy.sh` deploys the same profile to Cloud Run. It needs a billing-enabled project; then set `STREETPROOF_API_ORIGIN` to the printed URL.
 
 ## How deployments happen
 
-Vercel is connected to the fork `Ahmed-Sohail2000/streetproof`. A workflow in that fork copies `imranmali/streetproof` `main` into the fork's `main` every 10 minutes, and Vercel deploys each change to production. To deploy sooner, run "Sync main from imranmali/streetproof" in the fork's Actions tab.
+Both Vercel projects (`streetproof` for the site and `streetproof-api` for the backend) are connected to the fork `Ahmed-Sohail2000/streetproof`. A workflow in that fork copies `imranmali/streetproof` `main` into the fork's `main` every 10 minutes, and both projects deploy each change to production. A failed build leaves the previous production deployment in place. To deploy sooner, run "Sync main from imranmali/streetproof" in the fork's Actions tab.
 
 To check a build locally: `node deploy/vercel-build.mjs`, which writes `.vercel/output/`. The build installs the frontend's npm dependencies itself. `.vercelignore` uploads only `deploy/`, `frontend/`, `pitch/`, `eval/` and `vercel.json`; `.env` never leaves the machine.
 
