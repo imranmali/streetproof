@@ -1,0 +1,5 @@
+# Upload only what the proof-site build needs. Everything else (including .env) stays local.
+/*
+!/eval
+!/vercel.json
+/eval/**/__pycache__
