@@ -1,0 +1,23 @@
+[
+  {
+    "role": "system",
+    "content": "street-rule baseline (deterministic, no model)"
+  },
+  {
+    "role": "user",
+    "content": "{\n  \"text\": \"The pavement outside number 9 has sunk.\",\n  \"street\": \"Lindenhofstraße\",\n  \"date\": \"2026-11-24\",\n  \"pin\": {\n    \"lat\": 52.5201,\n    \"lon\": 13.40054\n  }\n}"
+  },
+  {
+    "role": "tool_call",
+    "name": "find_jobs",
+    "content": "{\n  \"street\": \"Lindenhofstraße\",\n  \"pin\": {\n    \"lat\": 52.5201,\n    \"lon\": 13.40054\n  }\n}"
+  },
+  {
+    "role": "tool_result",
+    "content": "[\"X-09\"]"
+  },
+  {
+    "role": "assistant",
+    "content": "{\n  \"action\": \"inspect_completed_work\",\n  \"jobId\": \"X-09\",\n  \"citations\": [],\n  \"rationale\": \"Nearest job on the reported street.\"\n}"
+  }
+]
