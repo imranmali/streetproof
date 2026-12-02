@@ -1,38 +1,35 @@
-# Publish the model measurement on Vercel
+# Vercel deployment
 
-Vercel hosts the **proof site** for the model measurement: a static page with the benchmark report, every case and the trace behind every score. Use its URL as the "link to proof" in the hackathon submission.
-
-The Java backend is **not** deployed to Vercel. Vercel's functions don't run a long-lived Spring Boot service, and the backend needs Firestore and Secret Manager. It stays on Cloud Run, as described in the [deployment runbook](deployment.md).
-
-## What gets published
-
-`node eval/site/build.mjs` writes `public/`:
+https://streetproof.vercel.app serves one site, built by `deploy/vercel-build.mjs`:
 
 | Path | Content |
 | --- | --- |
-| `/` | Index page with links |
-| `/report` | Benchmark report: score per method and per case, each row linking to its trace |
-| `/baseline/…`, `/v1/…` | Raw `results.jsonl` and `traces/` per method |
-| `/CASES.md.txt`, `/holdout.jsonl` | The 20 held-out cases and labels |
-| `/MODEL-ADVANTAGE.md.txt` | The draft submission answer |
+| `/` | The React app (`frontend/`) |
+| `/pitch/` | The five-minute pitch (`pitch/index.html`) |
+| `/preview` | The static browser demo (`frontend/preview.html`); works without a backend |
+| `/proof/` | Model-measurement proof: the benchmark report, cases, traces and vision results from `eval/` |
+| `/api/*`, `/health/*` | Proxied to the Java backend at `STREETPROOF_API_ORIGIN` |
 
-Only fictional benchmark data is published, and no keys or `.env` values. Pages send `X-Robots-Tag: noindex`, so search engines don't list them, but anyone with the URL can open them. Don't add partner or resident data to `eval/` while this deployment is in use.
+Old proof links (`/report`, `/baseline/…`, `/vision/…`) redirect to `/proof/…`.
 
-## Deploy
+## Connecting the backend
 
-Vercel builds with the repository's `vercel.json`: no install step, build command `node eval/site/build.mjs`, output `public/`. A local build first shows exactly what will go out:
+Vercel can't run the Spring Boot backend, which needs Firestore and Secret Manager. Deploy it to Cloud Run with the [deployment runbook](deployment.md), then:
 
-```bash
-node eval/site/build.mjs          # then open public/index.html
-npx vercel login                  # once per machine
-npx vercel                        # preview deployment, prints a URL
-npx vercel --prod                 # production URL for the submission
-```
+1. In the Vercel project, set `STREETPROOF_API_ORIGIN` to the backend's https origin, for example `https://streetproof-demo-xxxxx.europe-west3.run.app`. Use no path and no trailing slash.
+2. Redeploy.
 
-Alternatively, import the GitHub repository in the Vercel dashboard. That needs access to `imranmali/streetproof`, and Vercel then redeploys on every push.
+API calls then go same-origin through Vercel, so the backend's session cookies keep working. Without the variable, `/api/*` returns a 503 JSON `backend_unavailable` and the app shows its error state.
+
+The backend has to accept unauthenticated requests from Vercel's proxy. The runbook's private service (`--no-allow-unauthenticated`) won't answer them, so only make the demo backend public if it holds synthetic data alone.
+
+## How deployments happen
+
+Vercel is connected to the fork `Ahmed-Sohail2000/streetproof`. A workflow in that fork copies `imranmali/streetproof` `main` into the fork's `main` every 10 minutes, and Vercel deploys each change to production. To deploy sooner, run "Sync main from imranmali/streetproof" in the fork's Actions tab.
+
+To check a build locally: `node deploy/vercel-build.mjs`, which writes `.vercel/output/`. The build installs the frontend's npm dependencies itself. `.vercelignore` uploads only `deploy/`, `frontend/`, `pitch/`, `eval/` and `vercel.json`; `.env` never leaves the machine.
 
 ## After each model run
 
-1. Run the benchmark, for example `python eval/run_eval.py --method backend --variant v1` for Nemotron.
-2. Update `eval/MODEL-ADVANTAGE.md` with the measured numbers.
-3. Commit, then run `npx vercel --prod` again, or push if the repository is connected. The report picks up every `baseline` and `v<N>` folder automatically.
+1. Run the benchmark (`eval/run_eval.py` or `eval/vision/run_vision.py`) and update `eval/MODEL-ADVANTAGE.md`.
+2. Merge to `main`. The proof pages update with the next deployment.
